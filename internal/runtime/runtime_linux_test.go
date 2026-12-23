@@ -373,6 +373,29 @@ func hostState(t *testing.T, f *fixture) string {
 		bytes.Count(mounts, []byte("\n")), len(groups), len(links), len(dirs), procs)
 }
 
+// Ending a container must not flush the disk for everybody else.
+func TestOverlayIsVolatile(t *testing.T) {
+	f := setup(t)
+	id := f.start(f.spec("stubborn"))
+	i, err := f.Inspect(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/mountinfo", i.Pid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		if strings.Contains(l, " / / ") && strings.Contains(l, " - overlay ") {
+			if !strings.Contains(l, "volatile") {
+				t.Errorf("mounted without volatile: %s", l)
+			}
+			return
+		}
+	}
+	t.Errorf("no overlay root found in:\n%s", b)
+}
+
 func Test100CyclesLeakNothing(t *testing.T) {
 	f := setupSerial(t)
 	before := hostState(t, f)

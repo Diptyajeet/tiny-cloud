@@ -55,3 +55,62 @@ Each entry says what was chosen, why, and what was rejected.
 **What:** they are pinned to the machine that holds the data. During a deploy, old and new version share the volume for a few seconds.
 **Why:** the alternative, stopping the old version first, would let a bad release replace a working one.
 **Cost:** apps that lock their data directory cannot do a rolling deploy.
+
+## 13. Standard library for HTTP plumbing in the proxy
+**What:** `httputil.ReverseProxy` copies headers and handles protocol upgrades. Choosing a replica, retrying, counting, draining and limits are written here.
+**Why:** the plumbing is standardised and easy to get subtly wrong; the interesting logic is the rest.
+
+## 14. The proxy is a separate process
+**What:** it gets its routes through a unix socket and keeps them on disk.
+**Why:** apps stay reachable while the control plane restarts, and the part that faces visitors cannot read the database or the master key.
+
+## 15. Traffic to other machines goes through their agent
+**What:** the proxy opens a mutual TLS connection to the agent, which passes it on to the container.
+**Why:** no overlay network such as VXLAN, and traffic between machines is encrypted.
+**Cost:** requests to a machine break while its agent restarts. On the proxy's own machine `--direct` avoids this.
+
+## 16. The git program receives pushes
+**What:** `git receive-pack --stateless-rpc` behind our own authenticated HTTP handler, and a fixed `post-receive` hook.
+**Why:** the pack protocol is large and security-sensitive, and git is its reference implementation.
+
+## 17. Builds do not get secrets
+**Why:** build output is stored, shipped and logged. A secret in it could not be taken back.
+**Cost:** private package registries are not supported.
+
+## 18. Secrets do not belong to releases
+**What:** a rollback runs with the current secrets.
+**Why:** a rollback must not revive a password that was replaced because it leaked.
+
+## 19. Deleting an app keeps its volumes
+**Why:** data cannot be rebuilt. Removing the directory by hand is a deliberate act.
+
+## 20. The control plane restarts crashed containers, not the agent
+**Why:** one place decides, so backoff, health and placement cannot contradict each other.
+**Cost:** nothing is replaced while the control plane is down.
+
+## 21. Hardware addresses follow from IP addresses
+**What:** containers and the bridge get fixed addresses instead of random ones.
+**Why:** neighbours cache the pair. With random ones, a reused IP address was unreachable for up to 30 seconds.
+
+## 22. Containers need a binary without cgo
+**What:** releases are built with `CGO_ENABLED=0`; `--shim` names another binary for tests with the race detector.
+**Why:** the same file runs as PID 1 inside the container, where the host's C library does not exist, and Go cannot change the rights of all threads in a cgo program.
+
+## 23. An app without a build command reserves nothing for its build
+**Why:** the agent only repacks files. Reserving 1 GB blocked deploys on small machines.
+
+## 24. A waiting deploy says why
+**What:** `Waiting` and `Problem` are part of the state and shown to the pusher.
+**Why:** "no machine has 1GB memory free" can be fixed; silence cannot.
+
+## 25. The installer refuses to repair
+**What:** `install.sh` stops if anything of an earlier installation exists.
+**Why:** guessing what an unknown state means is how installers destroy data.
+
+## 26. Tools used only for tests
+**What:** Pebble (ACME server), asciinema and agg (recording). None is part of the product or its dependencies.
+
+## 27. Container file systems are mounted `volatile`
+**What:** the kernel does not flush a container's writable layer to disk.
+**Why:** unmounting would otherwise flush the whole host file system, and a container's end would wait for the writes of all others. The benchmark showed 5 seconds.
+**Cost:** none for us: the writable layer is never used again. Volumes are not affected.

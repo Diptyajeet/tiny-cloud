@@ -257,7 +257,10 @@ func mountOverlay(layers []string, dir, merged string) error {
 		return err
 	}
 	defer func() { _ = os.Chdir("/") }()
-	opts := fmt.Sprintf("lowerdir=%s,upperdir=%s,workdir=%s", strings.Join(names, ":"),
+	// Without "volatile", unmounting flushes the host's whole file system, so
+	// one container's end would wait for everybody's writes. The writable
+	// layer is never mounted again, so nothing in it has to survive a crash.
+	opts := fmt.Sprintf("volatile,lowerdir=%s,upperdir=%s,workdir=%s", strings.Join(names, ":"),
 		filepath.Join(dir, "upper"), filepath.Join(dir, "work"))
 	if len(opts) >= os.Getpagesize() {
 		return fmt.Errorf("image has too many layers (%d)", len(layers))

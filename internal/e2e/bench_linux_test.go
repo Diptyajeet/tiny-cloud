@@ -26,14 +26,13 @@ func percentiles(d []time.Duration) string {
 	return fmt.Sprintf("| %d | %s | %s | %s |", len(d), r(d[len(d)/2]), p99, r(d[len(d)-1]))
 }
 
-// explain logs what every process that belongs to a container, and the
-// benchmark itself, is waiting for in the kernel.
+// explain logs what the processes of a container are waiting for in the kernel.
 func explain(t *testing.T, id string) {
 	dirs, _ := filepath.Glob("/proc/[0-9]*")
-	for _, d := range append(dirs, "/proc/self") {
+	for _, d := range dirs {
 		cmd, _ := os.ReadFile(d + "/cmdline")
 		state := grep(sh("cat", d+"/status"), "State:")
-		if d != "/proc/self" && !strings.Contains(string(cmd), id) && !strings.Contains(state, "Z") && !strings.Contains(state, "D (") {
+		if !strings.Contains(string(cmd), id) && !strings.Contains(state, "D (") {
 			continue
 		}
 		tasks, _ := filepath.Glob(d + "/task/*/stack")

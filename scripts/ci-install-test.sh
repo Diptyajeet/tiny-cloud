@@ -42,7 +42,10 @@ get hello | grep 'Second version'
 tcloud rollback
 get hello | grep 'Hello from a static site'
 tcloud status; tcloud apps; tcloud nodes; tcloud releases; tcloud logs --tail 5
+tcloud scale 3
+timeout 5 tcloud logs --follow || [ $? = 124 ] # it only ends when it is stopped
 printf 'top secret' | tcloud secrets set GREETING; tcloud secrets
+tcloud help >/dev/null; tcloud apps --json
 sudo systemctl restart tcloud-server tcloud-agent tcloud-proxy
 get hello | grep 'Hello from a static site'
 tcloud backup "$work/backup.tar"
