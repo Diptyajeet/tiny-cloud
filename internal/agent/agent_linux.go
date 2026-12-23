@@ -346,7 +346,9 @@ func (a *agent) endpoint(id string, used map[netip.Addr]bool) (*network.Endpoint
 	if err != nil {
 		return nil, err
 	}
-	h := sha256.Sum256([]byte(id))
+	// Interface names are global on a machine, container ids are not: another
+	// agent on it may belong to another cluster.
+	h := sha256.Sum256([]byte(a.Bridge + "/" + id))
 	return &network.Endpoint{Bridge: a.node.Bridge, HostIf: "tcv" + hex.EncodeToString(h[:6]), IP: ip,
 		Bits: a.node.Subnet.Bits(), Gateway: a.node.Gateway()}, nil
 }

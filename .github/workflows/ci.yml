@@ -105,3 +105,16 @@ jobs:
       - name: Nothing is left behind
         if: always()
         run: scripts/ci-leaks.sh
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: CGO_ENABLED=0 go build -trimpath -o tcloud ./cmd/tcloud
+      - run: sudo scripts/ci-prepare.sh
+      - run: scripts/ci-install-test.sh
+      - name: Service logs
+        if: failure()
+        run: sudo journalctl --no-pager -u 'tcloud-*' | tail -150

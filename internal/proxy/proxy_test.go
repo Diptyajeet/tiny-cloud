@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Diptyajeet/tiny-cloud/internal/testutil"
 	"github.com/Diptyajeet/tiny-cloud/internal/wire"
 )
 
@@ -156,9 +157,9 @@ func TestDraining(t *testing.T) {
 	if b := <-res; b != "slow" {
 		t.Errorf("request in flight was cut: %q", b)
 	}
-	if st := p.Status(); len(st.InFlight) != 0 {
-		t.Errorf("%+v", st)
-	}
+	// The client may have its answer a moment before the proxy is done with
+	// the request; counting too long is the safe direction.
+	testutil.Eventually(t, 5*time.Second, "all requests to be done", func() bool { return len(p.Status().InFlight) == 0 })
 }
 
 func TestWebSocketStyleUpgrade(t *testing.T) {
