@@ -36,3 +36,22 @@ Each entry says what was chosen, why, and what was rejected.
 
 ## 8. gzip layers only
 **Why:** zstd would need another dependency. The error message says so.
+
+## 9. The reconciler is a state machine without I/O
+**What:** time, reports and randomness are arguments; the caller persists the state before it sends anything.
+**Why:** the simulator runs the production code, and one seed replays one exact history.
+**Check:** `scripts/mutation-check.py` plants bugs and expects the simulator to find them.
+
+## 10. Agents pull a complete list
+**What:** an agent sends everything it runs and receives everything it should run, with a version number.
+**Why:** lost, late and repeated messages are harmless. The next exchange repairs everything.
+**Rejected:** commands such as "start X", which would need exactly-once delivery.
+
+## 11. Memory is charged until proven free
+**What:** a stopped or unreachable container still counts against its machine until the agent has confirmed that it is gone.
+**Why:** otherwise a slow stop would let the scheduler overcommit the machine.
+
+## 12. Apps with a volume have one replica
+**What:** they are pinned to the machine that holds the data. During a deploy, old and new version share the volume for a few seconds.
+**Why:** the alternative, stopping the old version first, would let a bad release replace a working one.
+**Cost:** apps that lock their data directory cannot do a rolling deploy.

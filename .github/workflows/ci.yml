@@ -39,6 +39,27 @@ jobs:
           export GOOS=${TARGET%/*} GOARCH=${TARGET#*/} CGO_ENABLED=0
           go vet ./... && go build -trimpath -o /dev/null ./cmd/tcloud
         env: { TARGET: "${{ matrix.target }}" }
+  simulation:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        from: [0, 500, 1000, 1500]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go test ./internal/sim -run TestSeeds -v -timeout 10m -args -from=${{ matrix.from }} -seeds=500
+  fuzz:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        target: [build FuzzParseConfig, image FuzzParseManifest, image FuzzUnpack]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: set -- $TARGET && go test ./internal/$1 -run '^$' -fuzz "^$2\$" -fuzztime 60s
+        env: { TARGET: "${{ matrix.target }}" }
   privileged:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

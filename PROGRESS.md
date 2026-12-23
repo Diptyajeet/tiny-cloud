@@ -17,7 +17,7 @@
 - [ ] 8 Release and demo
 
 ## Current task
-Phase 3: builds, git receiver, control-plane state.
+Phases 3 to 5 together: agent, API, git receiver, proxy. The reconciler, scheduler and simulator (part of phase 4) are done and pass 2,000 seeds.
 
 ## Known bugs
 None.
