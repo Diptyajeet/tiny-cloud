@@ -69,13 +69,17 @@ func New(dir string, dial Dialer, log *slog.Logger) (*Proxy, error) {
 			id, _, _ := net.SplitHostPort(addr)
 			p.mu.Lock()
 			b := p.backends[id]
+			var route wire.Route
+			if b != nil {
+				route = b.Route
+			}
 			p.mu.Unlock()
 			if b == nil {
 				return nil, &dialError{errors.New("backend is gone")}
 			}
 			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()
-			c, err := dial(ctx, b.Route)
+			c, err := dial(ctx, route)
 			if err != nil {
 				return nil, &dialError{err}
 			}

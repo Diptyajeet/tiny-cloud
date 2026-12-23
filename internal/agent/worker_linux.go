@@ -191,6 +191,7 @@ func ownedDir(dir string) error {
 // watch checks health until the container exits or the worker is stopped.
 func (a *agent) watch(w *worker) {
 	fails, was := 0, w.item.Healthy
+	var next time.Time // next health check; exits are noticed sooner
 	for {
 		info, err := a.rt.Inspect(w.ID)
 		if err != nil || info.Status == runtime.Exited {
@@ -198,6 +199,14 @@ func (a *agent) watch(w *worker) {
 			a.Log.Warn("container exited", "id", w.ID, "reason", why)
 			a.update(w, func(i *reconcile.Item) { i.State, i.Healthy, i.Error = reconcile.Exited, false, why })
 			return
+		}
+		if wait := time.Until(next); wait > 0 {
+			select {
+			case <-w.ctx.Done():
+				return
+			case <-time.After(min(wait, 200*time.Millisecond)):
+			}
+			continue
 		}
 		if err := checkHealth(w.ctx, w.item.IP, w.Config); err == nil {
 			fails, was = 0, true
@@ -212,11 +221,7 @@ func (a *agent) watch(w *worker) {
 		if was && fails >= unhealthyAfter {
 			pause = time.Second
 		}
-		select {
-		case <-w.ctx.Done():
-			return
-		case <-time.After(pause):
-		}
+		next = time.Now().Add(pause)
 	}
 }
 

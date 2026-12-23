@@ -40,6 +40,13 @@ func Setup(n Node) (changedForwarding bool, err error) {
 	if link.Type() != "bridge" {
 		return false, fmt.Errorf("interface %s exists and is not a bridge", n.Bridge)
 	}
+	// Without a fixed one, a bridge takes over the lowest hardware address of
+	// its ports, so the gateway would change under running containers.
+	if hw := hardwareAddr(n.Gateway()); !bytes.Equal(link.Attrs().HardwareAddr, hw) {
+		if err := netlink.LinkSetHardwareAddr(link, hw); err != nil {
+			return false, fmt.Errorf("hardware address of the bridge: %w", err)
+		}
+	}
 	addr := &netlink.Addr{IPNet: ipnet(n.Gateway(), n.Subnet.Bits())}
 	if err := netlink.AddrReplace(link, addr); err != nil {
 		return false, fmt.Errorf("address bridge: %w", err)
@@ -118,6 +125,14 @@ func ipnet(a netip.Addr, bits int) *net.IPNet {
 	return &net.IPNet{IP: a.AsSlice(), Mask: net.CIDRMask(bits, 32)}
 }
 
+// hardwareAddr derives a locally administered address from an IP address. The
+// host and other containers cache which hardware address belongs to an IP
+// address; with this rule the cache is still right when the IP is used again.
+func hardwareAddr(a netip.Addr) net.HardwareAddr {
+	b := a.As4()
+	return net.HardwareAddr{0x02, 0x7c, b[0], b[1], b[2], b[3]}
+}
+
 // Attach creates a veth pair between the bridge and the network namespace of
 // pid, and configures the container's end.
 func Attach(pid int, ep Endpoint) (err error) {
@@ -164,6 +179,9 @@ func Attach(pid int, ep Endpoint) (err error) {
 	}
 	eth, err := h.LinkByName("eth0")
 	if err != nil {
+		return err
+	}
+	if err := h.LinkSetHardwareAddr(eth, hardwareAddr(ep.IP)); err != nil {
 		return err
 	}
 	if err := h.AddrAdd(eth, &netlink.Addr{IPNet: ipnet(ep.IP, ep.Bits)}); err != nil {

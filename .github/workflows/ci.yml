@@ -78,3 +78,22 @@ jobs:
       - name: Nothing is left behind
         if: always()
         run: scripts/ci-leaks.sh
+  end-to-end:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [ExampleApps, 'ZeroFailedRequests|DeadAgent|AutoscaleReactsToLoad', 'UnhealthyRelease|ControlPlaneCrash|SecretsAndBackup|VolumeSurvivesReleasesAndCrashes']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: sudo scripts/ci-prepare.sh
+      - run: |
+          sudo -E env "PATH=$PATH" TCLOUD_PRIVILEGED=1 TCLOUD_TEST_DATA=/var/tmp \
+            go test -count=1 -v -timeout 12m -parallel 2 -run "Test($TESTS)\$" ./internal/e2e/
+        env: { TESTS: "${{ matrix.tests }}" }
+      - name: Nothing is left behind
+        if: always()
+        run: scripts/ci-leaks.sh

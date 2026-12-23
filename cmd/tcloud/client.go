@@ -502,6 +502,9 @@ func cmdStatus(args []string) error {
 		if d.Error != "" {
 			fmt.Println("  " + d.Error)
 		}
+		if d.Waiting != "" {
+			fmt.Println("  Waiting: " + d.Waiting)
+		}
 	}
 	if len(a.Instances) > 0 {
 		rows := [][]string{{"", "", "", "", "", ""}, {"INSTANCE", "RELEASE", "NODE", "STATE", "CPU", "MEMORY"}}

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -10,11 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	randv2 "math/rand/v2"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -322,6 +326,7 @@ func (s *Server) reconcileLoop(ctx context.Context) {
 	step, clean := time.NewTicker(stepEvery), time.NewTicker(time.Hour)
 	defer step.Stop()
 	defer clean.Stop()
+	logged := map[string]string{}
 	for {
 		select {
 		case <-ctx.Done():
@@ -336,9 +341,40 @@ func (s *Server) reconcileLoop(ctx context.Context) {
 		s.mu.Lock()
 		if s.c.Step(time.Now()) {
 			_ = s.save() // a failure ends the process through s.fail
+			logged = s.logChanges(logged)
 		}
 		s.mu.Unlock()
 	}
+}
+
+// logChanges writes one line for everything that differs from the last call,
+// which makes the log a history of the cluster.
+func (s *Server) logChanges(old map[string]string) map[string]string {
+	now := map[string]string{}
+	for id, i := range s.c.St.Instances {
+		st := string(i.Phase)
+		if i.Phase == store.Ready && !i.Healthy {
+			st = "unhealthy"
+		}
+		now["instance "+id+" on "+i.Node] = st
+	}
+	for id, d := range s.c.St.Deploys {
+		now["deploy "+id+" of "+d.App] = strings.TrimSpace(string(d.Phase) + " " + cmp.Or(d.Error, d.Waiting))
+	}
+	for name, n := range s.c.St.Nodes {
+		now["node "+name] = map[bool]string{true: "offline", false: "online"}[n.Dead]
+	}
+	for _, k := range slices.Sorted(maps.Keys(now)) {
+		if old[k] != now[k] {
+			s.Log.Info(k, "state", now[k])
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(old)) {
+		if _, ok := now[k]; !ok && strings.HasPrefix(k, "instance") {
+			s.Log.Info(k, "state", "gone")
+		}
+	}
+	return now
 }
 
 // proxyLoop hands the routes to the proxy and collects its load. Sending the

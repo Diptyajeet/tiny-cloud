@@ -3,6 +3,7 @@ package api
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"errors"
@@ -281,9 +282,12 @@ func (s *Server) followDeploy(ctx context.Context, w io.Writer, id string, follo
 		s.view(func(c *reconcile.Controller) {
 			if x := c.St.Deploys[id]; x != nil {
 				y := *x
+				if x.Phase == store.Succeeded && follow && !c.Switched(x.App) && time.Since(x.DoneAt) < 10*time.Second {
+					y.Phase = store.Rolling // "live" is only said once no request reaches the old release
+				}
 				d = &y
 				if a := c.St.Apps[x.App]; a != nil {
-					note, url = a.Problem, s.url(x.App)
+					note, url = cmp.Or(x.Waiting, a.Problem), s.url(x.App)
 				}
 			}
 		})
@@ -321,7 +325,7 @@ func (s *Server) followDeploy(ctx context.Context, w io.Writer, id string, follo
 			}
 			last = d.Phase
 		}
-		if note != lastNote && note != "" && d.Phase == store.Rolling {
+		if note != lastNote && note != "" && (d.Phase == store.Rolling || d.Waiting != "") {
 			fmt.Fprintln(w, "Waiting: "+note)
 		}
 		lastNote = note

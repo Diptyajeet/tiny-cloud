@@ -46,6 +46,7 @@ type Deploy struct {
 	Reason    string            `json:"reason"`
 	Release   int               `json:"release,omitempty"`
 	Error     string            `json:"error,omitempty"`
+	Waiting   string            `json:"waiting,omitempty"`
 	CreatedAt time.Time         `json:"created_at"`
 	DoneAt    time.Time         `json:"done_at,omitzero"`
 }

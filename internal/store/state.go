@@ -102,6 +102,7 @@ type Deploy struct {
 	Release   int          `json:"release,omitempty"`
 	Attempts  int          `json:"attempts,omitempty"`
 	Error     string       `json:"error,omitempty"`
+	Waiting   string       `json:"waiting,omitempty"` // why a queued deploy does not start
 	CreatedAt time.Time    `json:"created_at"`
 	RollAt    time.Time    `json:"roll_at,omitzero"`
 	DoneAt    time.Time    `json:"done_at,omitzero"`

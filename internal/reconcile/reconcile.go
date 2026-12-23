@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Diptyajeet/tiny-cloud/internal/build"
 	"github.com/Diptyajeet/tiny-cloud/internal/scheduler"
 	"github.com/Diptyajeet/tiny-cloud/internal/store"
 )
@@ -257,6 +258,17 @@ func (c *Controller) instances(keep func(*store.Instance) bool) []*store.Instanc
 	return out
 }
 
+// Switched reports whether the proxy has stopped sending an app's requests to
+// replicas that are going away.
+func (c *Controller) Switched(app string) bool {
+	for _, i := range c.St.Instances {
+		if i.App == app && i.Phase == store.Draining && !c.set.NoProxy && (i.DrainGen == 0 || c.proxy.Gen < i.DrainGen) {
+			return false
+		}
+	}
+	return true
+}
+
 // Step moves the state towards the desired one and reports whether anything
 // changed. On a system that is as it should be it changes nothing.
 func (c *Controller) Step(now time.Time) bool {
@@ -410,8 +422,11 @@ func (c *Controller) advanceDeploy(a *store.App, now time.Time) {
 			return
 		}
 		if i := c.place(a, 0, d, now); i != nil {
-			d.Phase = store.Building
+			d.Phase, d.Waiting = store.Building, ""
 			d.Attempts++
+		} else if w := fmt.Sprintf("no machine has %v memory and %g cpu free for the build", build.Bytes(c.set.BuildMemory), c.set.BuildCPU); d.Waiting != w {
+			d.Waiting = w
+			c.changed = true
 		}
 	case store.Building:
 		var job *store.Instance
@@ -511,6 +526,9 @@ func (c *Controller) converge(a *store.App, now time.Time) {
 	}
 
 	if a.Target == 0 {
+		if n := c.St.Nodes[a.Node]; n != nil && n.Dead {
+			problem = "machine " + a.Node + ", which holds the app's volumes, is offline"
+		}
 		if !now.Before(a.NextStart) {
 			for n := len(fresh); n < want && start(goal); n++ {
 			}
@@ -613,7 +631,9 @@ func (c *Controller) stopAfterRoutes(i *store.Instance, now time.Time) {
 func (c *Controller) place(a *store.App, n int, d *store.Deploy, now time.Time) *store.Instance {
 	req := scheduler.Request{Memory: c.set.BuildMemory, CPU: c.set.BuildCPU}
 	volumes := false
-	if d == nil {
+	if d != nil && d.Plan.Build == "" {
+		req = scheduler.Request{} // the agent only repacks the source; no container runs
+	} else if d == nil {
 		r := c.release(a, n)
 		volumes = len(r.Config.Volumes) > 0
 		req = scheduler.Request{Memory: int64(r.Config.Memory), CPU: r.Config.CPU}

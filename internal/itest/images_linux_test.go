@@ -4,6 +4,7 @@ package itest
 import (
 	"bytes"
 	"context"
+	"net"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -101,6 +102,34 @@ func TestAlpineNetworkingAndCleanup(t *testing.T) {
 	}
 	ip := start("srv", `echo started; while true; do echo hello-from-srv | nc -l -p 8000; done`)
 	testutil.Eventually(t, 10*time.Second, "server", func() bool { return strings.Contains(logs("srv"), "started") })
+	// A new container gets an address that was in use a moment ago. Hosts
+	// remember which interface an address belonged to for half a minute, unless
+	// the bridge is empty in between, so another container keeps running.
+	start("other", "sleep 600")
+	reach := func() error {
+		var err error
+		for range 15 {
+			var conn net.Conn
+			if conn, err = net.DialTimeout("tcp", ip+":8000", 200*time.Millisecond); err == nil {
+				return conn.Close()
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		return err
+	}
+	if err := reach(); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Delete(ctx, "srv"); err != nil {
+		t.Fatal(err)
+	}
+	delete(used, netip.MustParseAddr(ip))
+	if again := start("srv2", `echo started; while true; do echo hello-from-srv | nc -l -p 8000; done`); again != ip {
+		t.Fatalf("got %s, want the address %s again", again, ip)
+	}
+	if err := reach(); err != nil {
+		t.Errorf("a reused address is not reachable: %v", err)
+	}
 	start("cli", `. /etc/os-release; echo "os=$ID"
 		for i in 1 2 3 4 5 6 7 8 9 10; do nc -w 2 `+ip+` 8000 </dev/null && break; sleep 0.2; done
 		wget -T 15 -qO- https://example.com | grep -i -o '<title>.*</title>'

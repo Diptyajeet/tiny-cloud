@@ -1,0 +1,6 @@
+name: hello-go
+replicas: 2
+memory: 64MB
+cpu: 0.25
+port: 3000
+health: /health

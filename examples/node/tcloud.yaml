@@ -1,0 +1,3 @@
+name: hello-node
+memory: 128MB
+health: /health

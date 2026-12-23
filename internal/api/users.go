@@ -83,7 +83,7 @@ func (s *Server) authorized(r *http.Request) bool {
 func (s *Server) url(app string) string { return strings.ReplaceAll(s.PublicURL, "{app}", app) }
 
 func deployView(d *store.Deploy) *Deploy {
-	return &Deploy{ID: d.ID, App: d.App, Phase: d.Phase, Reason: d.Reason, Release: d.Release, Error: d.Error, CreatedAt: d.CreatedAt, DoneAt: d.DoneAt}
+	return &Deploy{ID: d.ID, App: d.App, Phase: d.Phase, Reason: d.Reason, Release: d.Release, Error: d.Error, Waiting: d.Waiting, CreatedAt: d.CreatedAt, DoneAt: d.DoneAt}
 }
 
 func (s *Server) appView(c *reconcile.Controller, a *store.App) App {
