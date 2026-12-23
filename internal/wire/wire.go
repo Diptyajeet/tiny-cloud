@@ -89,7 +89,7 @@ func ReadJSON(w http.ResponseWriter, r *http.Request, v any) error {
 
 // CheckResponse turns an error response into an error and closes its body.
 func CheckResponse(r *http.Response) error {
-	if r.StatusCode < 400 {
+	if r.StatusCode < 300 { // nothing here ever redirects
 		return nil
 	}
 	defer r.Body.Close()
@@ -196,7 +196,9 @@ func ServeTunnel(w http.ResponseWriter, r *http.Request, backend net.Conn) {
 	defer c.Close()
 	_ = c.SetDeadline(time.Time{})
 	done := make(chan struct{}, 2)
-	go func() { _, _ = io.Copy(backend, buf); halfClose(backend); done <- struct{}{} }()
+	// The proxy never closes only one direction, so its EOF means that the
+	// visitor is gone, and the app's side has to go as well.
+	go func() { _, _ = io.Copy(backend, buf); backend.Close(); done <- struct{}{} }()
 	go func() { _, _ = io.Copy(c, backend); halfClose(c); done <- struct{}{} }()
 	<-done
 	<-done

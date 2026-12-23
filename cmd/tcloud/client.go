@@ -65,7 +65,9 @@ func newClient(l login) (*client, error) {
 		}
 		t.TLSClientConfig = &tls.Config{RootCAs: p, MinVersion: tls.VersionTLS12}
 	}
-	return &client{l, &http.Client{Transport: bearer{l.Token, t}}}, nil
+	// The control plane never redirects, and the token is only meant for it.
+	stay := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &client{l, &http.Client{Transport: bearer{l.Token, t}, CheckRedirect: stay}}, nil
 }
 
 func connect() (*client, error) {
