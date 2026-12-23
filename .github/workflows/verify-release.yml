@@ -1,0 +1,58 @@
+name: verify-release
+# Downloads a published release like a user would, and tries it on fresh machines.
+on:
+  workflow_call:
+    inputs:
+      tag: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      tag: { type: string, required: true, description: "for example v0.1.0" }
+permissions:
+  contents: read
+env:
+  TAG: ${{ inputs.tag }}
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: amd64 }
+          - { runner: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4 # for the test script and the example app only
+      - name: Download the release like a user would
+        run: |
+          mkdir dl && cd dl
+          base=https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG
+          curl -fsSLO "$base/checksums.txt"
+          curl -fsSLO "$base/tcloud_${TAG}_linux_${{ matrix.arch }}.tar.gz"
+          sha256sum --check --ignore-missing checksums.txt
+          tar -xzf ./*.tar.gz
+      - run: sudo scripts/ci-prepare.sh
+      - run: scripts/ci-install-test.sh dl/tcloud_"$TAG"_linux_${{ matrix.arch }}
+      - name: Service logs
+        if: failure()
+        run: sudo journalctl --no-pager -u 'tcloud-*' | tail -150
+  verify-client:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, file: darwin_arm64.tar.gz }
+          - { runner: windows-latest, file: windows_amd64.zip }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run: { shell: bash }
+    steps:
+      - run: |
+          base=https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG
+          curl -fsSLO "$base/checksums.txt"
+          curl -fsSLO "$base/tcloud_${TAG}_${{ matrix.file }}"
+          grep "${{ matrix.file }}" checksums.txt | { command -v sha256sum >/dev/null && sha256sum -c || shasum -a 256 -c; }
+          case "${{ matrix.file }}" in
+          *.zip) powershell -NoProfile -Command 'Expand-Archive -Path (Get-Item tcloud_*.zip) -DestinationPath .' ;;
+          *) tar -xzf ./*.tar.gz ;;
+          esac
+          ./tcloud_*/tcloud* version && ./tcloud_*/tcloud* doctor
