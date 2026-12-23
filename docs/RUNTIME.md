@@ -50,7 +50,7 @@ Processes are identified by PID **and** start time, and signals go through a pid
 ## Images
 
 - `registry.go` talks to registries, including the anonymous token dance of Docker Hub.
-- A tag resolves to a manifest list, then to the manifest for this architecture, then to layers. Every step is checked against its SHA-256 digest **while** it is downloaded (`Verifier`). The unpacked layer is checked against the digest in the image configuration too.
+- A tag resolves to a manifest list, then to the manifest for this architecture, then to layers. Every step is checked against its SHA-256 digest **while** it is downloaded (`NewVerifier`). The unpacked layer is checked against the digest in the image configuration too.
 - `unpack.go` extracts through `os.Root`, which cannot leave its directory, and rejects absolute paths, `..`, links that climb out and archives that grow too large.
 - Layers are stored once, by digest, and shared read-only by all containers. Deleted files are recorded as whiteouts, in the form overlayfs expects.
 - `Store.GC` removes layers no container or recent image needs.

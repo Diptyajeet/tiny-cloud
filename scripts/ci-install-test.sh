@@ -23,8 +23,13 @@ snapshot() {
 }
 get() { curl -fsS --retry 10 --retry-all-errors --retry-delay 1 --resolve "$1.localhost:8080:127.0.0.1" "http://$1.localhost:8080/"; }
 
+# Answers the question of an installer on a terminal, like a user.
+answer() { printf '%s\n' "$1" | script -qefc "sudo '$from/$2' $3" /dev/null; }
+
 snapshot >"$work/before"
-sudo "$from/install.sh" --yes --mirror mirror.gcr.io
+if answer n install.sh ""; then echo "a refusal must end the installer" >&2; exit 1; fi
+snapshot | diff "$work/before" - # and must not change anything
+answer y install.sh "--mirror mirror.gcr.io"
 export HOME="$work/home"; mkdir "$HOME"
 git config --global user.name ci && git config --global user.email ci@localhost && git config --global init.defaultBranch main
 sudo cat /var/lib/tcloud/admin.token | tcloud login http://127.0.0.1:7070
@@ -50,6 +55,6 @@ sudo systemctl restart tcloud-server tcloud-agent tcloud-proxy
 get hello | grep 'Hello from a static site'
 tcloud backup "$work/backup.tar"
 systemctl --no-pager --failed
-sudo "$from/uninstall.sh" --yes --purge
+answer y uninstall.sh --purge
 snapshot >"$work/after"
 diff "$work/before" "$work/after" && echo "Nothing was left behind."
