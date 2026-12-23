@@ -93,9 +93,8 @@ func TestControlPlaneCrash(t *testing.T) {
 		return x.Phase == store.Succeeded && x.Release == 2
 	})
 	l.stop(t, "control plane crash during a deploy")
-	if b := c.get("web", "/"); b != "v2" {
-		t.Errorf("answer %q", b)
-	}
+	c.settled("web")
+	c.answers("web", "/", "v2")
 
 	// An agent restart leaves containers alone.
 	ids := map[string]bool{}
