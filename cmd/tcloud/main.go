@@ -26,7 +26,7 @@ var commands []command
 
 func init() {
 	commands = []command{
-		{"init", "", "write a tcloud.yaml for the app in this directory", cmdInit},
+		{"init", "", "write a tcloud.yaml if there is none, and add the git remote", cmdInit},
 		{"login", "<url>", "remember the address and token of a control plane", cmdLogin},
 		{"deploy", "", "push the current commit and follow its deploy", cmdDeploy},
 		{"apps", "[rm <app>]", "list apps, or delete one", cmdApps},

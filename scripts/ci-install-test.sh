@@ -1,9 +1,11 @@
 #!/bin/sh
 # On a fresh CI machine: install, deploy, visit, roll back, uninstall, and
 # compare the machine with how it was before. Runs as a normal user with sudo.
+# Usage: ci-install-test.sh <directory with tcloud, install.sh and uninstall.sh>
 set -eu
 [ -d /home/runner ] || { echo "CI runners only" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/.." && pwd)
+from=$(cd "$1" && pwd)
 work=$(mktemp -d)
 snapshot() {
 	{
@@ -22,11 +24,11 @@ snapshot() {
 get() { curl -fsS --retry 10 --retry-all-errors --retry-delay 1 --resolve "$1.localhost:8080:127.0.0.1" "http://$1.localhost:8080/"; }
 
 snapshot >"$work/before"
-sudo "$root/scripts/install.sh" --yes --binary "$root/tcloud" --mirror mirror.gcr.io
+sudo "$from/install.sh" --yes --mirror mirror.gcr.io
 export HOME="$work/home"; mkdir "$HOME"
 git config --global user.name ci && git config --global user.email ci@localhost && git config --global init.defaultBranch main
 sudo cat /var/lib/tcloud/admin.token | tcloud login http://127.0.0.1:7070
-tcloud doctor || true # the ports are in use now
+tcloud version; tcloud doctor || true # the ports are in use now
 cp -r "$root/examples/static" "$work/hello" && cd "$work/hello"
 git init -q
 tcloud init --name hello
@@ -45,6 +47,6 @@ sudo systemctl restart tcloud-server tcloud-agent tcloud-proxy
 get hello | grep 'Hello from a static site'
 tcloud backup "$work/backup.tar"
 systemctl --no-pager --failed
-sudo "$root/scripts/uninstall.sh" --yes --purge
+sudo "$from/uninstall.sh" --yes --purge
 snapshot >"$work/after"
 diff "$work/before" "$work/after" && echo "Nothing was left behind."

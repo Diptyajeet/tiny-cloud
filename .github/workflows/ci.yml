@@ -68,12 +68,13 @@ jobs:
       - run: set -- $TARGET && go test ./internal/$1 -run '^$' -fuzz "^$2\$" -fuzztime 60s
         env: { TARGET: "${{ matrix.target }}" }
   privileged:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         package: [runtime, image, itest]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -112,9 +113,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
-      - run: CGO_ENABLED=0 go build -trimpath -o tcloud ./cmd/tcloud
+      - run: scripts/release.sh test linux/amd64 && mkdir pkg && tar -xzf dist/*.tar.gz --strip-components=1 -C pkg
       - run: sudo scripts/ci-prepare.sh
-      - run: scripts/ci-install-test.sh
+      - run: scripts/ci-install-test.sh pkg
       - name: Service logs
         if: failure()
         run: sudo journalctl --no-pager -u 'tcloud-*' | tail -150

@@ -187,8 +187,10 @@ func cmdInit(args []string) error {
 	if _, err := parse(f, args); err != nil {
 		return err
 	}
-	if _, err := os.Stat(build.ConfigFile); err == nil {
-		return fmt.Errorf("%s already exists", build.ConfigFile)
+	_, err := os.Stat(build.ConfigFile)
+	exists := err == nil
+	if exists && *name != "" {
+		return fmt.Errorf("%s already exists; change the name there", build.ConfigFile)
 	}
 	if *name == "" {
 		*name = strings.TrimPrefix(dirName(), "node-")
@@ -197,17 +199,21 @@ func cmdInit(args []string) error {
 	if err != nil {
 		return err
 	}
-	b, err := c.Marshal()
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(build.ConfigFile, b, 0o644); err != nil {
-		return err
-	}
 	for _, l := range build.Describe(c, p) {
 		fmt.Println(l)
 	}
-	fmt.Println("Wrote " + build.ConfigFile)
+	if exists {
+		fmt.Println("Kept the existing " + build.ConfigFile)
+	} else {
+		b, err := c.Marshal()
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(build.ConfigFile, b, 0o644); err != nil {
+			return err
+		}
+		fmt.Println("Wrote " + build.ConfigFile)
+	}
 	cl, err := connect()
 	if err != nil || !inGit() {
 		fmt.Println("Next: \"git init\" and commit, \"tcloud login <url>\", then \"tcloud deploy\".")
@@ -226,7 +232,7 @@ func cmdInit(args []string) error {
 	if err := gitRun("config", "--local", "credential."+cl.URL+".helper", h); err != nil {
 		return err
 	}
-	fmt.Println("Added the git remote \"tcloud\". Commit, then run \"git push tcloud main\" or \"tcloud deploy\".")
+	fmt.Println("Added the git remote \"tcloud\". Commit your changes, then run \"git push tcloud main\" or \"tcloud deploy\".")
 	return nil
 }
 
