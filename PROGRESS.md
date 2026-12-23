@@ -8,7 +8,7 @@
 ## Phases
 - [x] 0 Setup
 - [x] 1 Container runtime
-- [ ] 2 Images and networking
+- [x] 2 Images and networking
 - [ ] 3 Builds and git push
 - [ ] 4 Control plane, scheduler, reconciler
 - [ ] 5 Proxy and releases
@@ -17,7 +17,7 @@
 - [ ] 8 Release and demo
 
 ## Current task
-Phase 2: registry client, safe unpacker, layer store.
+Phase 3: builds, git receiver, control-plane state.
 
 ## Known bugs
 None.

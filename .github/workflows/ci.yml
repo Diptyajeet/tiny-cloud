@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [runtime]
+        package: [runtime, image, itest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

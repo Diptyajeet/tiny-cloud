@@ -28,3 +28,11 @@ Each entry says what was chosen, why, and what was rejected.
 **What:** the project's rules are fed to `nft -f -` on standard input as one transaction.
 **Why:** it avoids a second netlink dependency, and the script can be read. Names in it are validated against a strict pattern.
 **Rejected:** `iptables`, which shares tables with other programs.
+
+## 7. `os.Root` for unpacking
+**What:** all file operations of the archive unpacker go through Go's `os.Root`, with explicit checks in front.
+**Why:** two independent layers. The checks give clear errors; `os.Root` stops what they might miss, including symlink races.
+**Note:** absolute symlinks are kept, because images use them and they only have meaning inside the container.
+
+## 8. gzip layers only
+**Why:** zstd would need another dependency. The error message says so.
