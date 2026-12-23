@@ -1,0 +1,30 @@
+# Decisions
+
+Each entry says what was chosen, why, and what was rejected.
+
+## 1. A shim process per container
+**What:** `tcloud __shim` is the parent of each container, not the agent.
+**Why:** the agent can restart or be upgraded while containers, their logs and exit codes survive.
+**Rejected:** agent as parent (its death would orphan containers and lose exit codes).
+
+## 2. Mounts live in the shim's own mount namespace
+**What:** overlayfs is mounted after the shim has entered a private mount namespace.
+**Why:** the host's mount table never contains a container mount, so a crash cannot leak one. The kernel drops the mount with the last process.
+**Rejected:** mounting on the host and unmounting later, which needs crash recovery code.
+
+## 3. One shared uid range
+**What:** container uid 0 is host uid 100000 for every container, and layers are stored with shifted owners.
+**Why:** layers can be shared without copying or idmapped mounts.
+**Cost:** a process that escaped would have the same host uid as other containers. Listed in `SECURITY.md`.
+
+## 4. No `/sys` in containers
+**Why:** web apps do not need it and it exposes much of the kernel.
+
+## 5. Seccomp deny list
+**What:** dangerous calls are refused; everything else is allowed.
+**Why:** short enough to read and explain. An allow list is stronger but breaks apps in subtle ways when incomplete.
+
+## 6. Firewall through the `nft` program
+**What:** the project's rules are fed to `nft -f -` on standard input as one transaction.
+**Why:** it avoids a second netlink dependency, and the script can be read. Names in it are validated against a strict pattern.
+**Rejected:** `iptables`, which shares tables with other programs.

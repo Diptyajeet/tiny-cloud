@@ -1,0 +1,9 @@
+/bin/
+/dist/
+*.test
+*.out
+/.cache/
+/tmp/
+.env
+*.key
+*.token
