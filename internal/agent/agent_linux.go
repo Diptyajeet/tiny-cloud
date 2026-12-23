@@ -68,6 +68,11 @@ func open(o Options) (*agent, error) {
 			return nil, err
 		}
 	}
+	// Volumes and logs of apps are nobody else's business: only host root and
+	// container root may even pass through this directory.
+	if err := errors.Join(os.Chown(o.Dir, 0, runtime.IDBase), os.Chmod(o.Dir, 0o710)); err != nil {
+		return nil, err
+	}
 	rt, err := runtime.New(filepath.Join(o.Dir, "containers"), o.Cgroup, o.Self)
 	if err != nil {
 		return nil, err

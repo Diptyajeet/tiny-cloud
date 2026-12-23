@@ -13,7 +13,8 @@ fi
 docker image inspect tcloud-dev >/dev/null 2>&1 || docker build -q -t tcloud-dev -f scripts/dev.Dockerfile scripts
 [ $# -gt 0 ] || set -- ./...
 export MSYS_NO_PATHCONV=1
+# One package at a time: the leak test counts every network interface it sees.
 exec docker run --rm --init --privileged --cgroupns=private --label tcloud-dev \
 	-v "$(pwd -W 2>/dev/null || pwd):/src:ro" -v tcloud-dev-go:/go -v tcloud-dev-data:/data -w /src \
 	-e TCLOUD_TEST_RACE="${TCLOUD_TEST_RACE:-}" -e TCLOUD_BENCH="${TCLOUD_BENCH:-}" -e TCLOUD_PRIVILEGED=1 -e TCLOUD_TEST_DATA=/data -e GOCACHE=/go/cache -e GOFLAGS=-buildvcs=false \
-	tcloud-dev sh scripts/dev-entry.sh go test -count=1 "$@"
+	tcloud-dev sh scripts/dev-entry.sh go test -count=1 -p 1 "$@"

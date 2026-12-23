@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -136,6 +137,13 @@ func TestVolumeSurvivesReleasesAndCrashes(t *testing.T) {
 	c.mustRelease(d, "v1")
 	if code, b, _ := c.request("PUT", "notes", "/data", "keep me"); code != 200 {
 		t.Fatal(code, b)
+	}
+	// Another user of the machine cannot read it.
+	file := c.path("agent0", "volumes", "notes", "data", "file")
+	peek := exec.Command("cat", file)
+	peek.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65534, Gid: 65534}}
+	if out, err := peek.CombinedOutput(); err == nil || !strings.Contains(string(out), "Permission denied") {
+		t.Errorf("an ordinary user reads %s: %v %s", file, err, out)
 	}
 	c.mustRelease(d, "v2")
 	if b := c.get("notes", "/data"); b != "keep me" {

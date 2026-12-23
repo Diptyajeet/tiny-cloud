@@ -67,6 +67,15 @@ func main() {
 		if e != syscall.EPERM {
 			fmt.Println("tiocsti ALLOWED past the filter:", e)
 		}
+		for name, family := range map[string]int{"alg": 38, "vsock": 40, "packet": 17} {
+			_, err := syscall.Socket(family, syscall.SOCK_STREAM, 0)
+			try("socket "+name, err)
+		}
+		if fd, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_STREAM, 0); err != nil {
+			fmt.Println("ordinary sockets must work, not be ALLOWED only sometimes:", err)
+		} else {
+			syscall.Close(fd)
+		}
 		try("sethostname", syscall.Sethostname([]byte("x")))
 		try("mknod", syscall.Mknod("/sda", syscall.S_IFBLK|0o600, 8<<8))
 		for _, f := range []string{"/proc/sysrq-trigger", "/proc/sys/kernel/core_pattern", "/proc/1/mem"} {

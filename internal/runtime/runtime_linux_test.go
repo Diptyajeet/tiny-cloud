@@ -141,7 +141,7 @@ func TestAttacksAreDenied(t *testing.T) {
 	s := f.spec("attack")
 	s.Env = append(s.Env, "TMPDIR=/")
 	_, out := f.wait(f.start(s))
-	if strings.Contains(out, "ALLOWED") || strings.Count(out, " denied: ") != 16 {
+	if strings.Contains(out, "ALLOWED") || strings.Count(out, " denied: ") != 19 {
 		t.Errorf("unexpected result:\n%s", out)
 	}
 }
@@ -387,6 +387,11 @@ func Test100CyclesLeakNothing(t *testing.T) {
 	}
 	// Shim processes finish an instant after their exit file appears.
 	var after string
+	defer func() {
+		if t.Failed() {
+			t.Logf("before: %s\nafter:  %s", before, after)
+		}
+	}()
 	testutil.Eventually(t, 10*time.Second, "shims to finish", func() bool { after = hostState(t, f); return after == before })
 	t.Logf("before and after: %s", after)
 }

@@ -85,3 +85,10 @@ func TestSpecValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestRedactorHidesOverlappingSecrets(t *testing.T) {
+	r := Redactor([]string{"SHORT=abcd", "LONG=abcdefgh", "PEM=first line\nsecond line"})
+	if got := r.Replace("x abcdefgh abcd second line"); got != "x [REDACTED] [REDACTED] [REDACTED]" {
+		t.Errorf("%q", got)
+	}
+}

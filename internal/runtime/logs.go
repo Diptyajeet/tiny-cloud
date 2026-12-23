@@ -3,10 +3,12 @@ package runtime
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -49,14 +51,21 @@ func newLogWriter(path string, max int64, secretEnv []string) (*logWriter, error
 // Redactor hides secret values an application prints. Values shorter than four
 // bytes are left alone: replacing them would mangle unrelated text.
 func Redactor(env []string) *strings.Replacer {
-	var pairs []string
+	var values []string
 	for _, e := range env {
 		_, v, _ := strings.Cut(e, "=")
 		for _, line := range strings.Split(v, "\n") {
 			if len(strings.TrimSpace(line)) >= 4 {
-				pairs = append(pairs, line, redacted)
+				values = append(values, line)
 			}
 		}
+	}
+	// At one position the replacer takes the first match. With the longest
+	// first, a secret that starts with another one is hidden completely.
+	slices.SortFunc(values, func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
+	var pairs []string
+	for _, v := range values {
+		pairs = append(pairs, v, redacted)
 	}
 	return strings.NewReplacer(pairs...)
 }

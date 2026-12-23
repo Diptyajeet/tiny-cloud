@@ -16,6 +16,10 @@ const (
 	offArg1 = 24
 )
 
+// Local, IPv4, IPv6 and netlink (which libc uses to list interfaces). Others,
+// such as AF_ALG and AF_VSOCK, only add kernel code that can be attacked.
+var socketFamilies = []uint32{unix.AF_UNIX, unix.AF_INET, unix.AF_INET6, unix.AF_NETLINK}
+
 const nsFlags = unix.CLONE_NEWUSER | unix.CLONE_NEWNS | unix.CLONE_NEWPID | unix.CLONE_NEWNET |
 	unix.CLONE_NEWUTS | unix.CLONE_NEWIPC | unix.CLONE_NEWCGROUP
 
@@ -79,6 +83,12 @@ func seccompProgram() []unix.SockFilter {
 		eperm,
 		stmt(ret, unix.SECCOMP_RET_ALLOW),
 	}
+	n := uint8(len(socketFamilies))
+	p = append(p, jump(jeq, unix.SYS_SOCKET, 0, n+3), stmt(load, offArg0))
+	for i, f := range socketFamilies {
+		p = append(p, jump(jeq, f, n-uint8(i), 0)) // to the last instruction below
+	}
+	p = append(p, stmt(ret, unix.SECCOMP_RET_ERRNO|uint32(unix.EAFNOSUPPORT)), stmt(ret, unix.SECCOMP_RET_ALLOW))
 	for _, nr := range denied {
 		p = append(p, jump(jeq, nr, 0, 1), eperm)
 	}

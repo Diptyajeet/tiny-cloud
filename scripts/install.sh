@@ -63,7 +63,7 @@ fi
 useradd --system --home-dir /var/lib/tcloud --no-create-home --shell /usr/sbin/nologin tcloud
 install -m 0755 "$binary" /usr/local/bin/tcloud
 install -d -m 0700 -o tcloud -g tcloud /etc/tcloud /var/lib/tcloud
-install -d -m 0711 /var/lib/tcloud-agent
+install -d -m 0710 /var/lib/tcloud-agent
 cat >/etc/tcloud/options.env <<EOF
 # Extra command line options. See "tcloud server -h", "tcloud proxy -h" and
 # "tcloud agent -h". Restart the service after a change.
