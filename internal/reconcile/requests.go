@@ -159,14 +159,14 @@ func (c *Controller) Scale(name string, n int) error {
 
 // Join registers a machine. A known name can only be taken over once the old
 // machine is dead, otherwise two agents would fight over it.
-func (c *Controller) Join(name string, now time.Time) error {
+func (c *Controller) Join(name, key string, now time.Time) error {
 	if !build.ValidName(name) {
 		return fmt.Errorf("invalid node name %.60q", name)
 	}
 	if n := c.St.Nodes[name]; n != nil && !n.Dead {
 		return fmt.Errorf("node %q is already connected: %w", name, ErrConflict)
 	}
-	c.St.Nodes[name] = &store.Node{Name: name, JoinedAt: now}
+	c.St.Nodes[name] = &store.Node{Name: name, JoinedAt: now, Key: key}
 	c.seen[name], c.seq[name] = now, 0
 	c.changed = true
 	return nil
@@ -194,4 +194,29 @@ func (c *Controller) RemoveNode(name string) error {
 	delete(c.St.Nodes, name)
 	c.bump()
 	return nil
+}
+
+// PruneReleases drops old releases, keeping the newest ones and everything
+// that is running or about to. The remaining artifacts are returned.
+func (c *Controller) PruneReleases(keep int) (artifacts map[string]bool) {
+	needed := map[string]bool{}
+	for _, i := range c.St.Instances {
+		needed[store.ReleaseKey(i.App, i.Release)] = true
+	}
+	for _, d := range c.St.Deploys {
+		if !d.Done() {
+			needed[store.ReleaseKey(d.App, d.Release)] = true
+		}
+	}
+	artifacts = map[string]bool{}
+	for k, r := range c.St.Releases {
+		a := c.St.Apps[r.App]
+		if a != nil && r.Number+keep <= a.LastRelease && r.Number != a.Stable && r.Number != a.Target && !needed[k] {
+			delete(c.St.Releases, k)
+			c.changed = true
+			continue
+		}
+		artifacts[r.Artifact] = true
+	}
+	return artifacts
 }

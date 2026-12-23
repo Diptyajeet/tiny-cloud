@@ -232,6 +232,13 @@ func (c *Controller) setHealthy(i *store.Instance, ok bool, now time.Time) {
 
 // ProxyAck records the proxy's answer.
 func (c *Controller) ProxyAck(s ProxyStatus) {
+	if s.Gen > c.St.Meta.RouteGen {
+		// The proxy remembers routes of a control plane whose data is gone.
+		// Move past it, or it would ignore everything sent from now on.
+		c.St.Meta.RouteGen = s.Gen + 1
+		c.changed = true
+		return
+	}
 	if s.Gen >= c.proxy.Gen {
 		c.proxy = s
 	}

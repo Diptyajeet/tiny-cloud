@@ -113,7 +113,7 @@ func Run(seed uint64) (log []string, err error) {
 	for i := range 3 + s.r.IntN(3) {
 		m := &machine{name: fmt.Sprintf("node-%d", i), mem: int64(1024+512*s.r.IntN(5)) * mb, cpu: 8, up: true, boxes: map[string]*box{}, gone: map[string]bool{}}
 		s.machines = append(s.machines, m)
-		if err := s.c.Join(m.name, s.now); err != nil {
+		if err := s.c.Join(m.name, "", s.now); err != nil {
 			return nil, err
 		}
 		s.agentLoop(m)

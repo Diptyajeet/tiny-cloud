@@ -27,7 +27,7 @@ func newCluster(t *testing.T, nodes ...string) *cluster {
 	c := &cluster{Controller: New(store.NewState(), Defaults(), rand.New(rand.NewPCG(1, 1)), now), t: t, now: now,
 		seen: map[string]uint64{}, sick: map[string]bool{}, cpu: map[string]float64{}, off: map[string]bool{}}
 	for _, n := range nodes {
-		if err := c.Join(n, now); err != nil {
+		if err := c.Join(n, "", now); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -242,7 +242,7 @@ func TestBackoffIsCappedWithJitter(t *testing.T) {
 
 func TestNodeNames(t *testing.T) {
 	c := newCluster(t, "aa")
-	if c.Join("aa", c.now) == nil {
+	if c.Join("aa", "", c.now) == nil {
 		t.Error("a live machine's name was taken over")
 	}
 	if c.RemoveNode("aa") == nil {

@@ -156,7 +156,8 @@ func (i *Instance) Wanted() bool { return i.Active() || i.Phase == Draining }
 type Node struct {
 	Name     string    `json:"name"`
 	JoinedAt time.Time `json:"joined_at"`
-	Memory   int64     `json:"memory"` // bytes available to containers
+	Key      string    `json:"key,omitempty"` // id of the only public key accepted for this name
+	Memory   int64     `json:"memory"`        // bytes available to containers
 	CPU      float64   `json:"cpu"`
 	Addr     string    `json:"addr"`   // the agent's mutual-TLS address
 	Direct   bool      `json:"direct"` // the proxy can reach container addresses itself
