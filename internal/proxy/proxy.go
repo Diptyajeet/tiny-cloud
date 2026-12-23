@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Diptyajeet/tiny-cloud/internal/atomicfile"
 	"github.com/Diptyajeet/tiny-cloud/internal/reconcile"
 	"github.com/Diptyajeet/tiny-cloud/internal/wire"
 )
@@ -135,8 +136,7 @@ func (p *Proxy) Apply(t wire.RouteTable) (reconcile.ProxyStatus, error) {
 		if err != nil {
 			return reconcile.ProxyStatus{}, err
 		}
-		name := filepath.Join(p.dir, routeFile)
-		if err := errors.Join(os.WriteFile(name+".tmp", b, 0o600), os.Rename(name+".tmp", name)); err != nil {
+		if err := atomicfile.Write(filepath.Join(p.dir, routeFile), b, 0o600); err != nil {
 			return reconcile.ProxyStatus{}, err
 		}
 		p.install(t)

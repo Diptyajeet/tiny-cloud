@@ -18,6 +18,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/Diptyajeet/tiny-cloud/internal/atomicfile"
 	"github.com/Diptyajeet/tiny-cloud/internal/image"
 	"github.com/Diptyajeet/tiny-cloud/internal/network"
 	"github.com/Diptyajeet/tiny-cloud/internal/reconcile"
@@ -95,19 +96,7 @@ func (a *agent) save() error {
 	if err != nil {
 		return err
 	}
-	return writeFile(a.stateFile(), b, 0o600)
-}
-
-func writeFile(name string, b []byte, mode os.FileMode) error {
-	f, err := os.OpenFile(name+".tmp", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(b)
-	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
-		return err
-	}
-	return os.Rename(name+".tmp", name)
+	return atomicfile.Write(a.stateFile(), b, 0o600)
 }
 
 // Run is the agent process. When ctx ends it returns at once and leaves the

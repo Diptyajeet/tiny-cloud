@@ -26,6 +26,25 @@ func percentiles(d []time.Duration) string {
 	return fmt.Sprintf("| %d | %s | %s | %s |", len(d), r(d[len(d)/2]), p99, r(d[len(d)-1]))
 }
 
+// explain logs what every process that belongs to a container, and the
+// benchmark itself, is waiting for in the kernel.
+func explain(t *testing.T, id string) {
+	dirs, _ := filepath.Glob("/proc/[0-9]*")
+	for _, d := range append(dirs, "/proc/self") {
+		cmd, _ := os.ReadFile(d + "/cmdline")
+		state := grep(sh("cat", d+"/status"), "State:")
+		if d != "/proc/self" && !strings.Contains(string(cmd), id) && !strings.Contains(state, "Z") && !strings.Contains(state, "D (") {
+			continue
+		}
+		tasks, _ := filepath.Glob(d + "/task/*/stack")
+		for _, s := range tasks {
+			if b, _ := os.ReadFile(s); len(b) > 0 && !strings.Contains(string(b), "futex") {
+				t.Logf("%s is slow: %s %q %s\n%s", id, s, strings.ReplaceAll(string(cmd), "\x00", " "), state, b)
+			}
+		}
+	}
+}
+
 // TestBenchmarks measures and prints a Markdown table. It has no opinion about
 // the results, so it only runs when asked to: scripts/bench.sh.
 func TestBenchmarks(t *testing.T) {
@@ -47,14 +66,19 @@ func TestBenchmarks(t *testing.T) {
 	c.must(err)
 	c.must(os.WriteFile(filepath.Join(root, "app"), b, 0o755))
 	var start, remove []time.Duration
-	for i := range 100 {
+	for i := range 300 {
 		id := fmt.Sprintf("bench-%d", i)
 		t0 := time.Now()
 		c.must(r.Create(rt.Spec{ID: id, Hostname: id, Layers: []string{root}, Args: []string{"/app"}, Env: []string{"PORT=3000"}, Memory: 64 << 20, CPU: 1, Pids: 64}))
 		c.must(r.Start(context.Background(), id, nil))
 		t1 := time.Now()
+		slow := time.AfterFunc(500*time.Millisecond, func() { explain(t, id) })
 		c.must(r.Kill(context.Background(), id))
+		t2 := time.Now()
 		c.must(r.Delete(context.Background(), id))
+		if !slow.Stop() {
+			t.Logf("%s: kill %v, delete %v", id, t2.Sub(t1), time.Since(t2))
+		}
 		start, remove = append(start, t1.Sub(t0)), append(remove, time.Since(t1))
 	}
 	row("Start a container", start)

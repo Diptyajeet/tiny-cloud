@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Diptyajeet/tiny-cloud/internal/atomicfile"
 	"github.com/Diptyajeet/tiny-cloud/internal/pki"
 	"github.com/Diptyajeet/tiny-cloud/internal/proxy"
 	"github.com/Diptyajeet/tiny-cloud/internal/reconcile"
@@ -119,6 +120,19 @@ func (s *Server) init() error {
 	if s.ca, err = s.authority(); err != nil {
 		return err
 	}
+	// A crash while an app was being deleted can leave its secrets behind. A
+	// new app of that name must not inherit them.
+	all, err := s.db.List(store.Secrets, "")
+	if err != nil {
+		return err
+	}
+	for k := range all {
+		if app, _, _ := strings.Cut(k, "/"); st.Apps[app] == nil || st.Apps[app].Deleting {
+			if _, err := s.db.Delete(store.Secrets, k); err != nil {
+				return err
+			}
+		}
+	}
 	tokens, err := s.db.List(store.Tokens, "api/")
 	if err != nil {
 		return err
@@ -182,9 +196,10 @@ func (s *Server) proxyIdentity() error {
 		return err
 	}
 	return errors.Join(os.MkdirAll(s.ProxyDir, 0o700),
-		os.WriteFile(filepath.Join(s.ProxyDir, proxy.KeyFile), key, 0o600),
-		os.WriteFile(filepath.Join(s.ProxyDir, proxy.CertFile), cert, 0o600),
-		os.WriteFile(filepath.Join(s.ProxyDir, proxy.CAFile), s.ca.CertPEM(), 0o600))
+		atomicfile.Write(filepath.Join(s.ProxyDir, proxy.CAFile), s.ca.CertPEM(), 0o600),
+		// One file, because the proxy may be opening a connection right now
+		// and must never combine an old key with a new certificate.
+		atomicfile.Write(filepath.Join(s.ProxyDir, proxy.IdentityFile), append(cert, key...), 0o600))
 }
 
 func (s *Server) wake() {
@@ -214,7 +229,10 @@ func (s *Server) update(f func(c *reconcile.Controller, now time.Time) error) er
 func (s *Server) save() error {
 	if err := s.db.Save(s.c.St); err != nil {
 		err = fmt.Errorf("could not save state: %w", err)
-		s.fail <- err
+		select {
+		case s.fail <- err:
+		default: // the process is already ending
+		}
 		return err
 	}
 	return nil

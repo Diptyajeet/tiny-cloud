@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Diptyajeet/tiny-cloud/internal/atomicfile"
 	"github.com/Diptyajeet/tiny-cloud/internal/image"
 	"github.com/Diptyajeet/tiny-cloud/internal/pki"
 	"github.com/Diptyajeet/tiny-cloud/internal/reconcile"
@@ -321,7 +322,7 @@ func (s *Server) putArtifact(w http.ResponseWriter, r *http.Request, node string
 		fail(w, err)
 		return
 	}
-	if err := os.Rename(f.Name(), p); err != nil {
+	if err := atomicfile.Rename(f.Name(), p); err != nil {
 		fail(w, errors.Join(errInternal, err))
 		return
 	}

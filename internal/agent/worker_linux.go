@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Diptyajeet/tiny-cloud/internal/build"
@@ -176,13 +177,14 @@ func (a *agent) startReplica(w *worker) error {
 
 // ownedDir creates a directory that belongs to container root.
 func ownedDir(dir string) error {
-	if _, err := os.Stat(dir); err == nil {
+	if st, err := os.Stat(dir); err == nil && st.Sys().(*syscall.Stat_t).Uid != 0 {
 		return nil
 	}
+	// Still owned by host root: new, or a crash came before the chown.
 	if err := os.MkdirAll(filepath.Dir(dir), 0o711); err != nil {
 		return err
 	}
-	if err := os.Mkdir(dir, 0o755); err != nil {
+	if err := os.Mkdir(dir, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
 		return err
 	}
 	return os.Chown(dir, runtime.IDBase, runtime.IDBase)

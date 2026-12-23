@@ -24,8 +24,8 @@ import (
 const (
 	AdminSocket = "admin.sock"
 	CAFile      = "ca.crt"
-	CertFile    = "client.crt"
-	KeyFile     = "client.key"
+	// IdentityFile holds the proxy's certificate and private key.
+	IdentityFile = "client.pem"
 	// LocalCAFile is the authority for development certificates. Import it
 	// into a browser to visit apps over HTTPS without a warning.
 	LocalCAFile = "local-ca.crt"
@@ -59,7 +59,11 @@ func tunnelDialer(dir string) Dialer {
 		if err != nil {
 			return nil, err
 		}
-		cert, err := tls.LoadX509KeyPair(filepath.Join(dir, CertFile), filepath.Join(dir, KeyFile))
+		id, err := os.ReadFile(filepath.Join(dir, IdentityFile))
+		if err != nil {
+			return nil, err
+		}
+		cert, err := tls.X509KeyPair(id, id)
 		if err != nil {
 			return nil, err
 		}

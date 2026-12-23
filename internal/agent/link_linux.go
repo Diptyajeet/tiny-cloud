@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Diptyajeet/tiny-cloud/internal/atomicfile"
 	"github.com/Diptyajeet/tiny-cloud/internal/pki"
 	"github.com/Diptyajeet/tiny-cloud/internal/runtime"
 	"github.com/Diptyajeet/tiny-cloud/internal/wire"
@@ -114,8 +115,8 @@ func (l *link) join(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
-	return errors.Join(writeFile(l.file("agent.key"), pem, 0o600), writeFile(l.file("agent.crt"), []byte(r.Cert), 0o644),
-		writeFile(l.file("ca.crt"), pki.CertPEM(ca), 0o644)) // last: its presence means "joined"
+	return errors.Join(atomicfile.Write(l.file("agent.key"), pem, 0o600), atomicfile.Write(l.file("agent.crt"), []byte(r.Cert), 0o644),
+		atomicfile.Write(l.file("ca.crt"), pki.CertPEM(ca), 0o644)) // last: its presence means "joined"
 }
 
 // renew replaces the certificate when two thirds of its life have passed.
@@ -140,7 +141,7 @@ func (l *link) renew(ctx context.Context) error {
 	if err := l.call(ctx, http.MethodPost, "/v1/renew", wire.JoinRequest{CSR: csr}, &r); err != nil {
 		return err
 	}
-	if err := writeFile(l.file("agent.crt"), []byte(r.Cert), 0o644); err != nil {
+	if err := atomicfile.Write(l.file("agent.crt"), []byte(r.Cert), 0o644); err != nil {
 		return err
 	}
 	return l.load()

@@ -16,9 +16,8 @@ run "curl http://hello-go.localhost:8080"
 say "Crash one replica."
 run "curl -s -X POST http://hello-go.localhost:8080/crash"
 run "tcloud status"
-say "The other one still answers, and a replacement is on its way."
+say "The other replica kept answering while the crashed one was replaced."
 run "curl http://hello-go.localhost:8080"
-sleep 4
 run "tcloud status"
 
 say "Now a bad version: its health check always fails."
