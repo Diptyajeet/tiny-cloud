@@ -15,5 +15,5 @@ docker image inspect tcloud-dev >/dev/null 2>&1 || docker build -q -t tcloud-dev
 export MSYS_NO_PATHCONV=1
 exec docker run --rm --init --privileged --cgroupns=private --label tcloud-dev \
 	-v "$(pwd -W 2>/dev/null || pwd):/src:ro" -v tcloud-dev-go:/go -v tcloud-dev-data:/data -w /src \
-	-e TCLOUD_PRIVILEGED=1 -e TCLOUD_TEST_DATA=/data -e GOCACHE=/go/cache -e GOFLAGS=-buildvcs=false \
+	-e TCLOUD_TEST_RACE="${TCLOUD_TEST_RACE:-}" -e TCLOUD_PRIVILEGED=1 -e TCLOUD_TEST_DATA=/data -e GOCACHE=/go/cache -e GOFLAGS=-buildvcs=false \
 	tcloud-dev sh scripts/dev-entry.sh go test -count=1 "$@"

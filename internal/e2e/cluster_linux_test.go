@@ -33,15 +33,22 @@ const commandLimit = 150 * time.Second
 var clusters atomic.Int32
 
 // binaries are built once per test process.
-var binaries = sync.OnceValues(func() ([2]string, error) {
+var binaries = sync.OnceValues(func() ([3]string, error) {
 	d, err := os.MkdirTemp(os.Getenv("TCLOUD_TEST_DATA"), "tcloud-bin-")
 	if err != nil {
-		return [2]string{}, err
+		return [3]string{}, err
 	}
-	out := [2]string{filepath.Join(d, "tcloud"), filepath.Join(d, "app")}
-	for i, pkg := range []string{"github.com/Diptyajeet/tiny-cloud/cmd/tcloud", "./testdata/app"} {
+	const main = "github.com/Diptyajeet/tiny-cloud/cmd/tcloud"
+	out := [3]string{filepath.Join(d, "tcloud"), filepath.Join(d, "app"), filepath.Join(d, "shim")}
+	for i, pkg := range []string{main, "./testdata/app", main} {
 		c := exec.Command("go", "build", "-o", out[i], pkg)
 		c.Env = append(os.Environ(), "CGO_ENABLED=0")
+		if i == 0 && os.Getenv("TCLOUD_TEST_RACE") == "1" {
+			// The daemons run under the race detector. The race detector needs
+			// cgo, which containers cannot use, so those get the normal binary.
+			c.Args = append([]string{"go", "build", "-race"}, c.Args[2:]...)
+			c.Env = append(os.Environ(), "CGO_ENABLED=1")
+		}
 		if b, err := c.CombinedOutput(); err != nil {
 			return out, fmt.Errorf("%w: %s", err, b)
 		}
@@ -102,7 +109,7 @@ type cluster struct {
 	t                     *testing.T
 	n                     int32
 	single                bool
-	dir, bin, app         string
+	dir, bin, app, shim   string
 	key, api              string
 	http, https           string
 	agentAddr             string
@@ -130,7 +137,7 @@ func newCluster(t *testing.T, agents int, serverArgs ...string) *cluster {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &cluster{t: t, n: clusters.Add(1), dir: testutil.DataDir(t), bin: b[0], app: b[1], http: freeAddr(t), https: freeAddr(t),
+	c := &cluster{t: t, n: clusters.Add(1), dir: testutil.DataDir(t), bin: b[0], app: b[1], shim: b[2], http: freeAddr(t), https: freeAddr(t),
 		api: freeAddr(t), agentAddr: freeAddr(t), serverArgs: serverArgs}
 	c.single = agents == 1
 	c.key = filepath.Join(c.dir, "etc", "master.key")
@@ -170,7 +177,7 @@ func (c *cluster) agentFlags(i int) []string {
 	}
 	return []string{"--name", fmt.Sprintf("node-%d", i), "--data", c.path(fmt.Sprintf("agent%d", i)), "--server", c.agentAddr,
 		"--bridge", fmt.Sprintf("tce%d-%d", c.n, i), "--subnet", fmt.Sprintf("10.%d.%d.0/24", 200+c.n, i),
-		"--cgroup", fmt.Sprintf("tctest-e%d-%d", c.n, i), "--memory", memory, "--cpu", "8", "--mirror", mirror}
+		"--cgroup", fmt.Sprintf("tctest-e%d-%d", c.n, i), "--memory", memory, "--cpu", "8", "--mirror", mirror, "--shim", c.shim}
 }
 
 func (c *cluster) addAgent(direct bool) *proc {

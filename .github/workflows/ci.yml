@@ -26,6 +26,13 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: go test -race ./...
+  acme:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: scripts/acme-test.sh
   build:
     runs-on: ubuntu-24.04
     strategy:
@@ -84,6 +91,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        race: ['', '1']
         tests: [ExampleApps, 'ZeroFailedRequests|DeadAgent|AutoscaleReactsToLoad', 'UnhealthyRelease|ControlPlaneCrash|SecretsAndBackup|VolumeSurvivesReleasesAndCrashes']
     steps:
       - uses: actions/checkout@v4
@@ -93,7 +101,7 @@ jobs:
       - run: |
           sudo -E env "PATH=$PATH" TCLOUD_PRIVILEGED=1 TCLOUD_TEST_DATA=/var/tmp \
             go test -count=1 -v -timeout 12m -parallel 2 -run "Test($TESTS)\$" ./internal/e2e/
-        env: { TESTS: "${{ matrix.tests }}" }
+        env: { TESTS: "${{ matrix.tests }}", TCLOUD_TEST_RACE: "${{ matrix.race }}" }
       - name: Nothing is left behind
         if: always()
         run: scripts/ci-leaks.sh

@@ -122,6 +122,7 @@ func cmdAgent(args []string) error {
 	mem := f.String("memory", "", "memory for containers (default: 80% of the machine)")
 	f.Float64Var(&o.CPU, "cpu", 0, "processors for containers (default: all)")
 	f.StringVar(&o.Mirror, "mirror", "", "registry asked before Docker Hub, for example mirror.gcr.io")
+	f.StringVar(&o.Self, "shim", "", "tcloud binary that supervises containers (default: this one)")
 	rest, err := parse(f, args)
 	if err != nil {
 		return err
@@ -132,8 +133,10 @@ func cmdAgent(args []string) error {
 	if o.Dir, err = filepath.Abs(o.Dir); err != nil {
 		return err
 	}
-	if o.Self, err = self(); err != nil {
-		return err
+	if o.Self == "" {
+		if o.Self, err = self(); err != nil {
+			return err
+		}
 	}
 	total, cpus := agent.Capacity()
 	o.Memory = total / 10 * 8

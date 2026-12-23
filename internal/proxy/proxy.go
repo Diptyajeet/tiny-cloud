@@ -265,13 +265,14 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.rp.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestKey{}, q)))
 }
 
-// pick chooses the least busy backend that this request has not tried yet.
-func (p *Proxy) pick(q *request) *backend {
+// pick chooses the least busy backend that this request has not tried yet and
+// returns its id. Backends themselves may only be read with mu held.
+func (p *Proxy) pick(q *request) (id string, ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	a := p.apps[q.app]
 	if a == nil {
-		return nil
+		return "", false
 	}
 	var best *backend
 	for i := range a.backends {
@@ -281,13 +282,13 @@ func (p *Proxy) pick(q *request) *backend {
 		}
 	}
 	if best == nil {
-		return nil
+		return "", false
 	}
 	a.next++
 	best.inflight++
 	q.cur = best
 	q.tried = append(q.tried, best.ID)
-	return best
+	return best.ID, true
 }
 
 func (p *Proxy) release(q *request) {
@@ -321,12 +322,12 @@ func (b *balancer) RoundTrip(r *http.Request) (*http.Response, error) {
 	q := r.Context().Value(requestKey{}).(*request)
 	last := errNoBackend
 	for {
-		be := b.p.pick(q)
-		if be == nil {
+		id, ok := b.p.pick(q)
+		if !ok {
 			return nil, last
 		}
 		out := r.Clone(r.Context())
-		out.URL.Host = be.ID // the transport pools connections per container
+		out.URL.Host = id // the transport pools connections per container
 		if r.Body != nil && r.Body != http.NoBody {
 			out.Body = keepOpen{r.Body} // a failed dial must not close it
 		}
@@ -337,7 +338,7 @@ func (b *balancer) RoundTrip(r *http.Request) (*http.Response, error) {
 		if !errors.As(err, new(*dialError)) || r.Context().Err() != nil {
 			return nil, err
 		}
-		b.p.log.Debug("backend unreachable, trying another", "app", q.app, "instance", be.ID, "error", err)
+		b.p.log.Debug("backend unreachable, trying another", "app", q.app, "instance", id, "error", err)
 		b.p.release(q)
 		last = err
 	}
